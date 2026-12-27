@@ -16,6 +16,7 @@
 """Exercise lazy traversal and the ends of finite streams."""
 
 import unittest
+from itertools import count
 from operator import add
 from unittest.mock import Mock
 
@@ -72,6 +73,30 @@ class SinglyLinkedStreamTests(unittest.TestCase):
         with self.assertRaises(IndexError):
             head[-1]
 
+    def test_filter(self):
+        head = self.stream.from_iterable([0, 1, 0, 2])
+        self.assertEqual(list(head.filter()), [1, 2])
+        self.assertEqual(list(head.filter(lambda x: x == 1)), [1])
+        self.assertIsNone(head.filter(lambda x: x > 2))
+
+    def test_map_stops_at_shortest_stream(self):
+        left = self.stream.from_iterable([1, 2])
+        right = self.stream.from_iterable(count(10))
+        mapped = self.stream.map(add, left, right)
+        self.assertEqual(list(mapped), [11, 13])
+
+    def test_map_leaves_later_inputs_alone_after_exhaustion(self):
+        left = self.stream.from_iterable([1])
+        right = self.stream(10, lambda: self.fail('read past first input'))
+        self.assertEqual(list(self.stream.map(add, left, right)), [11])
+
+    def test_transformations_without_memoization(self):
+        head = self.stream.from_iterable(range(5), does_memoize=False)
+        filtered = head.filter()
+        mapped = self.stream.map(str, filtered, does_memoize=False)
+        self.assertFalse(mapped.does_memoize)
+        self.assertEqual(list(mapped[::2]), ['1', '3'])
+
     def test_self_referential_stream(self):
         stream = self.stream
         fib = stream(
@@ -98,6 +123,21 @@ class DoublyLinkedStreamTests(SinglyLinkedStreamTests):
         self.assertEqual(list(backward), ['b', 'a'])
         self.assertEqual(backward.previous.value, 'c')
         self.assertIs(backward.next.previous, backward)
+
+    def test_mapped_links(self):
+        middle = self.stream.from_iterable([1, 2, 3]).next
+        mapped = self.stream.map(str, middle)
+        self.assertEqual(list(reversed(mapped)), ['2', '1'])
+        self.assertIs(mapped.previous.next, mapped)
+        self.assertIs(mapped.next.previous, mapped)
+
+    def test_filtered_links(self):
+        middle = self.stream.from_iterable([1, 0, 2, 0, 3]).next.next
+        filtered = middle.filter()
+        self.assertEqual(list(reversed(filtered)), [2, 1])
+        self.assertEqual(list(filtered), [2, 3])
+        self.assertIs(filtered.previous.next, filtered)
+        self.assertIs(filtered.next.previous, filtered)
 
 
 class ThunkInitTests(unittest.TestCase):
