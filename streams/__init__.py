@@ -245,6 +245,9 @@ class SinglyLinkedStream(LinearStream[VT]):
         :param n: the number of nodes away to start from ``self``
         """
 
+        if n < 0:
+            raise IndexError('node index out of range.')
+
         node = self
 
         for _ in range(n):
@@ -323,7 +326,9 @@ class SinglyLinkedStream(LinearStream[VT]):
         try:
             return cls(
                 next(iterator),
-                lambda: cls._from_iterator(iterator),
+                lambda: cls._from_iterator(
+                    iterator, does_memoize=does_memoize
+                ),
                 does_memoize=does_memoize,
             )
         except StopIteration:
@@ -383,7 +388,11 @@ class DoublyLinkedStream(SinglyLinkedStream[VT], Reversible[VT]):
         :param value: the value for which to search
         """
 
-        return value in iter(self) or value in iter(reversed(self).next)
+        if value in iter(self):
+            return True
+
+        previous = self.previous
+        return previous is not None and value in iter(reversed(previous))
 
     def __repr__(self) -> str:
         """Returns the canonical string representation of the node."""
