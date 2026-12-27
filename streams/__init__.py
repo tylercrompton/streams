@@ -308,11 +308,10 @@ class SinglyLinkedStream(LinearStream[VT]):
                 node: SinglyLinkedStream[VT],
                 i: int,
         ) -> SinglyLinkedStream[VT] | None:
-            if (next_ := node.next) is None:
-                if i > 1:
-                    raise IndexError('node index out of range.')
-
+            if i == 1:
                 return None
+            if (next_ := node.next) is None:
+                raise IndexError('node index out of range.')
 
             return next_._stopper(i - 1)
 
@@ -752,37 +751,19 @@ class DoublyLinkedStream(SinglyLinkedStream[VT], Reversible[VT]):
         if n == 0:
             return None
 
-        if self.does_memoize:
-            def next_init(obj):
-                try:
-                    obj._previous = node
-                except AttributeError:
-                    pass
+        def forward():
+            if n == 1:
+                return None
+            if (next_ := self.next) is None:
+                raise IndexError('node index out of range.')
+            return next_._stopper(n - 1)
 
-            def previous_init(obj):
-                try:
-                    obj._next = node
-                except AttributeError:
-                    pass
+        def backward():
+            previous = self.previous
+            return None if previous is None else previous._stopper(n + 1)
 
-            return (node := self.__class__(
-                self._value,
-                thunk_init(
-                    lambda: self.next._stopper(n - 1),
-                    next_init,
-                ),
-                thunk_init(
-                    lambda: self.previous._stopper(n + 1),
-                    previous_init,
-                ),
-                does_memoize=True,
-            ))
-
-        return self.__class__(
-            self._value,
-            lambda: self.next._stopper(n - 1),
-            lambda: self.previous._stopper(n + 1),
-            does_memoize=False,
+        return self._linked(
+            self.value, forward, backward, does_memoize=self.does_memoize
         )
 
 

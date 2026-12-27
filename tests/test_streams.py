@@ -73,6 +73,26 @@ class SinglyLinkedStreamTests(unittest.TestCase):
         with self.assertRaises(IndexError):
             head[-1]
 
+    def test_slice_bounds(self):
+        head = self.stream.from_iterable(range(6))
+        self.assertEqual(list(head[3:5]), [3, 4])
+        self.assertEqual(list(head[1:6:2]), [1, 3, 5])
+        self.assertIsNone(head[2:2])
+        self.assertIsNone(head[:0:2])
+        with self.assertRaises(IndexError):
+            list(head[:7])
+
+    def test_slice_stops_before_evaluating_next_node(self):
+        head = self.stream(0, lambda: self.fail('read past slice'))
+        self.assertEqual(list(head[:1]), [0])
+        self.assertIsNone(head[1:1])
+
+    def test_invalid_slices(self):
+        head = self.stream.from_iterable(count())
+        for key in (slice(-1, 3), slice(-1), slice(2, 1), slice(0, 0, 0)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                head[key]
+
     def test_filter(self):
         head = self.stream.from_iterable([0, 1, 0, 2])
         self.assertEqual(list(head.filter()), [1, 2])
@@ -123,6 +143,12 @@ class DoublyLinkedStreamTests(SinglyLinkedStreamTests):
         self.assertEqual(list(backward), ['b', 'a'])
         self.assertEqual(backward.previous.value, 'c')
         self.assertIs(backward.next.previous, backward)
+
+    def test_stepped_links(self):
+        head = self.stream.from_iterable(range(6))
+        even = head[:6:2]
+        self.assertEqual(list(reversed(even.next.next)), [4, 2, 0])
+        self.assertIs(even.next.previous, even)
 
     def test_mapped_links(self):
         middle = self.stream.from_iterable([1, 2, 3]).next
